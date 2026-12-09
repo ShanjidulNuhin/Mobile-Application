@@ -26,6 +26,8 @@ class TutorAccount {
     required this.firstName,
     required this.lastName,
     required this.email,
+    this.country = 'Bangladesh',
+    this.dialCode = '+88',
     required this.phoneNumber,
     required this.password,
     required this.education,
@@ -44,6 +46,8 @@ class TutorAccount {
   final String firstName;
   final String lastName;
   final String email;
+  final String country;
+  final String dialCode;
   final String phoneNumber;
   final String password;
   final String education;
@@ -59,12 +63,17 @@ class TutorAccount {
 
   String get fullName => '$firstName $lastName'.trim();
 
+  String get formattedPhone =>
+      dialCode.isEmpty ? phoneNumber : '$dialCode $phoneNumber';
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
       'firstName': firstName,
       'lastName': lastName,
       'email': email,
+      'country': country,
+      'dialCode': dialCode,
       'phoneNumber': phoneNumber,
       'password': password,
       'education': education,
@@ -86,6 +95,8 @@ class TutorAccount {
       firstName: json['firstName'] as String? ?? '',
       lastName: json['lastName'] as String? ?? '',
       email: json['email'] as String? ?? '',
+      country: json['country'] as String? ?? 'Bangladesh',
+      dialCode: json['dialCode'] as String? ?? '+88',
       phoneNumber: json['phoneNumber'] as String? ?? '',
       password: json['password'] as String? ?? '',
       education: json['education'] as String? ?? '',

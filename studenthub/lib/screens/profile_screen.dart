@@ -121,7 +121,8 @@ class ProfileScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 8),
                               Text('Email: ${tutor.email}'),
-                              Text('Phone: ${tutor.phoneNumber}'),
+                              Text('Country: ${tutor.country}'),
+                              Text('Phone: ${tutor.formattedPhone}'),
                               Text('Subject: ${tutor.subjectToTeach}'),
                               Text(
                                 'City: ${tutor.currentCity} (Home: ${tutor.homeTown})',

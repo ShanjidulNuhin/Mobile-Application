@@ -44,7 +44,7 @@ void main() {
     );
 
     testWidgets(
-      'Tutor Sign In shows experience fields only when Yes is selected and logs in',
+      'Tutor Sign In filters district/city dropdowns by selected country and validates all fields',
       (WidgetTester tester) async {
         await tester.pumpWidget(const StudentHubApp());
         await tester.pumpAndSettle();
@@ -52,31 +52,66 @@ void main() {
         await tester.tap(find.text('Sign In'));
         await tester.pumpAndSettle();
 
-        // Default Experience is No -> extra fields should not be visible.
-        expect(find.text('Experience Year'), findsNothing);
-        expect(find.text('Previous Institute'), findsNothing);
+        // Default country is Bangladesh (+88).
+        expect(find.text('+88'), findsOneWidget);
 
-        // Selecting Yes pops up the 4 extra fields.
-        await tester.ensureVisible(find.text('Yes'));
-        await tester.tap(find.text('Yes'));
+        // Select Australia (+61) -> district & city dropdowns must show Australian options.
+        await tester.ensureVisible(find.text('Bangladesh (+88)'));
+        await tester.tap(find.text('Bangladesh (+88)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Australia (+61)').last);
+        await tester.pumpAndSettle();
+        expect(find.text('+61'), findsOneWidget);
+
+        final ausDistrict = find.byKey(const ValueKey('district_Australia'));
+        await tester.ensureVisible(ausDistrict);
+        await tester.pumpAndSettle();
+        await tester.tap(ausDistrict);
+        await tester.pumpAndSettle();
+        expect(find.text('Victoria'), findsOneWidget);
+        expect(find.text('Cumilla'), findsNothing);
+        await tester.tap(find.text('Victoria').last);
         await tester.pumpAndSettle();
 
-        expect(find.text('Experience Year'), findsOneWidget);
-        expect(find.text('Previous Institute'), findsOneWidget);
-        expect(find.text('How long you been work there'), findsOneWidget);
-        expect(find.text('Institute Location'), findsOneWidget);
-
-        // Selecting No hides them again.
-        await tester.tap(find.text('No'));
+        final ausCity = find.byKey(const ValueKey('city_Australia'));
+        await tester.ensureVisible(ausCity);
+        await tester.pumpAndSettle();
+        await tester.tap(ausCity);
+        await tester.pumpAndSettle();
+        expect(find.text('Melbourne'), findsOneWidget);
+        expect(find.text('Dhaka'), findsNothing);
+        await tester.tap(find.text('Melbourne').last);
         await tester.pumpAndSettle();
 
-        expect(find.text('Experience Year'), findsNothing);
-        expect(find.text('Previous Institute'), findsNothing);
+        // Switch back to Bangladesh (+88) -> district & city reset and show Bangladesh options.
+        await tester.ensureVisible(find.text('Australia (+61)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Australia (+61)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Bangladesh (+88)').last);
+        await tester.pumpAndSettle();
+        expect(find.text('+88'), findsOneWidget);
 
-        // Fill Tutor form with Yes experience and submit.
-        await tester.tap(find.text('Yes'));
+        // Invalid email (non-gmail) and invalid Bangladesh phone prefix (015).
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Email'),
+          'nuhin@yahoo.com',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Phone number'),
+          '01512345678',
+        );
         await tester.pumpAndSettle();
 
+        expect(find.text('Email must end with @Gmail.com.'), findsOneWidget);
+        expect(
+          find.text(
+            'For Bangladesh, phone number must start with 017, 013, 019, 016, 012.',
+          ),
+          findsOneWidget,
+        );
+
+        // Fill valid personal, email, Bangladesh phone, district, and city dropdowns.
         await tester.enterText(
           find.widgetWithText(TextFormField, 'First name'),
           'Shanjidul',
@@ -87,35 +122,74 @@ void main() {
         );
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Email'),
-          'nuhin@example.com',
+          'nuhin@Gmail.com',
         );
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Phone number'),
-          '01700000000',
+          '01712345678',
         );
+
+        // Random characters in Education must be rejected.
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'Password'),
-          'secret123',
+          find.widgetWithText(TextFormField, 'Education'),
+          'asdfgh',
         );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Please enter a valid education (no random characters).',
+          ),
+          findsOneWidget,
+        );
+
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Education'),
           'B.Sc. in CSE',
         );
-        await tester.enterText(
-          find.widgetWithText(TextFormField, 'Home town'),
-          'Cumilla',
+
+        final bdDistrict = find.byKey(const ValueKey('district_Bangladesh'));
+        await tester.ensureVisible(bdDistrict);
+        await tester.pumpAndSettle();
+        await tester.tap(bdDistrict);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Cumilla'),
+          150,
+          scrollable: find.byType(Scrollable).last,
         );
-        await tester.enterText(
-          find.widgetWithText(TextFormField, 'Current city'),
-          'Dhaka',
+        await tester.ensureVisible(find.text('Cumilla').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cumilla').last);
+        await tester.pumpAndSettle();
+
+        final bdCity = find.byKey(const ValueKey('city_Bangladesh'));
+        await tester.ensureVisible(bdCity);
+        await tester.pumpAndSettle();
+        await tester.tap(bdCity);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Dhaka'),
+          150,
+          scrollable: find.byType(Scrollable).last,
         );
+        await tester.ensureVisible(find.text('Dhaka').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Dhaka').last);
+        await tester.pumpAndSettle();
+
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Subject to teach'),
           'Mathematics',
         );
+
+        // Experience Yes -> work duration > experience years must fail.
+        await tester.ensureVisible(find.text('Yes'));
+        await tester.tap(find.text('Yes'));
+        await tester.pumpAndSettle();
+
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Experience Year'),
-          '2 years',
+          '2',
         );
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Previous Institute'),
@@ -123,19 +197,51 @@ void main() {
         );
         await tester.enterText(
           find.widgetWithText(TextFormField, 'How long you been work there'),
-          '1.5 years',
+          '3',
         );
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Institute Location'),
           'Mirpur, Dhaka',
         );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Please enter valid information.'), findsOneWidget);
+
+        // Fix work duration to <= experience years (1.5 <= 2).
         await tester.enterText(
+          find.widgetWithText(TextFormField, 'How long you been work there'),
+          '1.5',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Please enter valid information.'), findsNothing);
+
+        // Skipping "Tell me something about yourself (Optional)" leaves it empty.
+        expect(
           find.widgetWithText(
             TextFormField,
-            'Tell me something about yourself',
+            'Tell me something about yourself (Optional)',
           ),
-          'Passionate about teaching math and programming.',
+          findsOneWidget,
         );
+
+        // Password mismatch check at the end of the form.
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Enter Password'),
+          'secret123',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Rewrite the password'),
+          'different123',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Passwords do not match.'), findsOneWidget);
+
+        // Matching password succeeds and logs in.
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Rewrite the password'),
+          'secret123',
+        );
+        await tester.pumpAndSettle();
 
         await tester.ensureVisible(find.text('Sign In as Tutor'));
         await tester.tap(find.text('Sign In as Tutor'));
@@ -157,7 +263,7 @@ void main() {
 
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Email'),
-          'nuhin@example.com',
+          'nuhin@Gmail.com',
         );
         await tester.enterText(
           find.widgetWithText(TextFormField, 'Password'),

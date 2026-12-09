@@ -102,15 +102,17 @@ class _LoginScreenState extends State<LoginScreen> {
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'Email',
-                        hintText: 'you@example.com',
+                        hintText: 'name@Gmail.com',
                         prefixIcon: Icon(Icons.email_outlined),
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
                         final text = value?.trim() ?? '';
                         if (text.isEmpty) return 'Please enter your email.';
-                        if (!text.contains('@') || !text.contains('.')) {
-                          return 'Please enter a valid email address.';
+                        if (!RegExp(
+                          r'^[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]$',
+                        ).hasMatch(text)) {
+                          return 'Email must end with @Gmail.com.';
                         }
                         return null;
                       },
