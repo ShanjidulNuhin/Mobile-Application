@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/student_class_schedule.dart';
 import '../models/student_profile.dart';
 import '../models/student_task.dart';
+import '../models/tutor_account.dart';
 
 class StudentHubStore {
   StudentHubStore._();
@@ -17,6 +18,11 @@ class StudentHubStore {
   static const String _profileKey = 'studenthub_profile';
   static const String _darkModeKey = 'studenthub_dark_mode';
   static const String _notificationsKey = 'studenthub_notifications_enabled';
+  static const String _isLoggedInKey = 'studenthub_is_logged_in';
+  static const String _currentRoleKey = 'studenthub_current_role';
+  static const String _adminLoggedInKey = 'studenthub_admin_logged_in';
+  static const String _tutorAccountsKey = 'studenthub_tutor_accounts';
+  static const String _activeTutorEmailKey = 'studenthub_active_tutor_email';
 
   int _idCounter = 0;
 
@@ -56,12 +62,25 @@ class StudentHubStore {
 
   final ValueNotifier<bool> notificationsEnabled = ValueNotifier<bool>(true);
 
+  final ValueNotifier<bool> isLoggedIn = ValueNotifier<bool>(false);
+
+  final ValueNotifier<bool> hasAdminLoggedIn = ValueNotifier<bool>(false);
+
+  final ValueNotifier<UserRole?> currentRole = ValueNotifier<UserRole?>(null);
+
+  final ValueNotifier<List<TutorAccount>> tutorAccounts =
+      ValueNotifier<List<TutorAccount>>([]);
+
+  final ValueNotifier<TutorAccount?> activeTutor =
+      ValueNotifier<TutorAccount?>(null);
+
   Future<void> loadAll() async {
     final prefs = await SharedPreferences.getInstance();
     await Future.wait([
       _loadTasks(prefs),
       _loadTimetable(prefs),
       _loadProfile(prefs),
+      _loadAuthState(prefs),
     ]);
     isDarkMode.value = prefs.getBool(_darkModeKey) ?? false;
     notificationsEnabled.value = prefs.getBool(_notificationsKey) ?? true;
@@ -121,6 +140,38 @@ class StudentHubStore {
     }
   }
 
+  Future<void> _loadAuthState(SharedPreferences prefs) async {
+    hasAdminLoggedIn.value = prefs.getBool(_adminLoggedInKey) ?? false;
+    isLoggedIn.value = prefs.getBool(_isLoggedInKey) ?? false;
+    currentRole.value = UserRole.fromLabel(prefs.getString(_currentRoleKey));
+
+    final rawTutors = prefs.getStringList(_tutorAccountsKey) ?? [];
+    final loadedTutors = <TutorAccount>[];
+    for (final raw in rawTutors) {
+      try {
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        loadedTutors.add(TutorAccount.fromJson(decoded));
+      } catch (error) {
+        debugPrint('Could not load tutor account: $error');
+      }
+    }
+    tutorAccounts.value = loadedTutors;
+
+    final activeEmail = prefs.getString(_activeTutorEmailKey);
+    if (activeEmail != null && activeEmail.isNotEmpty) {
+      TutorAccount? match;
+      for (final tutor in loadedTutors) {
+        if (tutor.email.toLowerCase() == activeEmail.toLowerCase()) {
+          match = tutor;
+          break;
+        }
+      }
+      activeTutor.value = match;
+    } else {
+      activeTutor.value = null;
+    }
+  }
+
   Future<void> _saveTasks([SharedPreferences? existingPrefs]) async {
     final prefs = existingPrefs ?? await SharedPreferences.getInstance();
     final encoded = tasks.value.map((t) => jsonEncode(t.toJson())).toList();
@@ -132,6 +183,13 @@ class StudentHubStore {
     final encoded =
         timetable.value.map((item) => jsonEncode(item.toJson())).toList();
     await prefs.setStringList(_timetableKey, encoded);
+  }
+
+  Future<void> _saveTutorAccounts([SharedPreferences? existingPrefs]) async {
+    final prefs = existingPrefs ?? await SharedPreferences.getInstance();
+    final encoded =
+        tutorAccounts.value.map((item) => jsonEncode(item.toJson())).toList();
+    await prefs.setStringList(_tutorAccountsKey, encoded);
   }
 
   Future<void> addTask({
@@ -230,5 +288,89 @@ class StudentHubStore {
     notificationsEnabled.value = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_notificationsKey, value);
+  }
+
+  Future<void> registerAndSignInTutor(TutorAccount account) async {
+    final updatedTutors = [
+      for (final existing in tutorAccounts.value)
+        if (existing.email.toLowerCase() != account.email.toLowerCase())
+          existing,
+      account,
+    ];
+    tutorAccounts.value = updatedTutors;
+    activeTutor.value = account;
+    currentRole.value = UserRole.tutor;
+    isLoggedIn.value = true;
+
+    final prefs = await SharedPreferences.getInstance();
+    await _saveTutorAccounts(prefs);
+    await prefs.setBool(_isLoggedInKey, true);
+    await prefs.setString(_currentRoleKey, UserRole.tutor.label);
+    await prefs.setString(_activeTutorEmailKey, account.email);
+
+    await updateProfile(
+      profile.value.copyWith(
+        name: account.fullName,
+        tagline: 'Tutor • ${account.subjectToTeach}',
+        university: account.education,
+      ),
+    );
+  }
+
+  Future<String?> loginTutor({
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    TutorAccount? matchedTutor;
+    for (final tutor in tutorAccounts.value) {
+      if (tutor.email.toLowerCase() == normalizedEmail) {
+        matchedTutor = tutor;
+        break;
+      }
+    }
+
+    if (matchedTutor == null) {
+      return 'No tutor account found for that email. Please sign in first.';
+    }
+
+    if (matchedTutor.password != password) {
+      return 'Incorrect password. Please try again.';
+    }
+
+    activeTutor.value = matchedTutor;
+    currentRole.value = UserRole.tutor;
+    isLoggedIn.value = true;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_isLoggedInKey, true);
+    await prefs.setString(_currentRoleKey, UserRole.tutor.label);
+    await prefs.setString(_activeTutorEmailKey, matchedTutor.email);
+
+    await updateProfile(
+      profile.value.copyWith(
+        name: matchedTutor.fullName,
+        tagline: 'Tutor • ${matchedTutor.subjectToTeach}',
+        university: matchedTutor.education,
+      ),
+    );
+    return null;
+  }
+
+  Future<void> markAdminLoggedIn() async {
+    hasAdminLoggedIn.value = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_adminLoggedInKey, true);
+  }
+
+  Future<void> logout() async {
+    isLoggedIn.value = false;
+    currentRole.value = null;
+    activeTutor.value = null;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_isLoggedInKey, false);
+    await prefs.remove(_currentRoleKey);
+    await prefs.remove(_activeTutorEmailKey);
   }
 }

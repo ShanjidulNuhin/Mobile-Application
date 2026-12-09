@@ -1,6 +1,8 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'screens/dashboard_screen.dart';
+import 'screens/login_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/tasks_screen.dart';
 import 'screens/timetable_screen.dart';
@@ -17,8 +19,10 @@ class StudentHubApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = StudentHubStore.instance;
+
     return ValueListenableBuilder<bool>(
-      valueListenable: StudentHubStore.instance.isDarkMode,
+      valueListenable: store.isDarkMode,
       builder: (context, isDarkMode, _) {
         return MaterialApp(
           title: 'StudentHub',
@@ -39,7 +43,12 @@ class StudentHubApp extends StatelessWidget {
             ),
           ),
           themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-          home: const MainScreen(),
+          home: ValueListenableBuilder<bool>(
+            valueListenable: store.isLoggedIn,
+            builder: (context, isLoggedIn, _) {
+              return isLoggedIn ? const MainScreen() : const LoginScreen();
+            },
+          ),
         );
       },
     );
