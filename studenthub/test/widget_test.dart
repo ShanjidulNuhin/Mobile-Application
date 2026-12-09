@@ -1,29 +1,122 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:studenthub/main.dart';
+import 'package:studenthub/services/student_hub_store.dart';
+
+Finder _navTab(String label) => find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text(label),
+    );
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await StudentHubStore.instance.loadAll();
+  });
+
+  testWidgets('Dashboard renders tasks summary and bottom navigation', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const StudentHubApp());
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('StudentHub'), findsOneWidget);
+    expect(find.text('Total Tasks'), findsOneWidget);
+    expect(find.text('Remaining'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Complete Flutter UI'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Complete Flutter UI'), findsOneWidget);
+  });
+
+  testWidgets('Can add a new task in Tasks tab', (WidgetTester tester) async {
+    await tester.pumpWidget(const StudentHubApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(_navTab('Tasks'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add Task'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Task name'),
+      'Algorithm Lab',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Subject or category'),
+      'Algorithms',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Algorithm Lab'), findsOneWidget);
+  });
+
+  testWidgets('Can add a class in Timetable tab', (WidgetTester tester) async {
+    await tester.pumpWidget(const StudentHubApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(_navTab('Timetable'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add class'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Course name'),
+      'Operating Systems',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Room / location'),
+      'Room 402',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Add class'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Operating Systems'), findsOneWidget);
+  });
+
+  testWidgets('Can edit education details and toggle dark mode', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const StudentHubApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(_navTab('Profile'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Education'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Update Education Info'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'University'),
+      'Dhaka University',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dhaka University'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(StudentHubStore.instance.isDarkMode.value, isFalse);
+
+    await tester.tap(find.text('Dark Mode'));
+    await tester.pumpAndSettle();
+
+    expect(StudentHubStore.instance.isDarkMode.value, isTrue);
   });
 }
